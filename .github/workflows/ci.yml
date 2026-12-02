@@ -1,0 +1,49 @@
+name: Intégration continue
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests-api:
+    name: Tests de l'API
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: supporthub
+          POSTGRES_PASSWORD: supporthub
+          POSTGRES_DB: supporthub
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://supporthub:supporthub@localhost:5432/supporthub
+      JWT_SECRET: secret-de-test-pour-la-ci
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Création des tables et des données de test
+        run: psql "$DATABASE_URL" -f schema.sql
+      - run: npm test
+
+  build-front:
+    name: Construction du front
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
